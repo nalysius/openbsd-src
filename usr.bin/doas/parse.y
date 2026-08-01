@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <err.h>
+#include <errno.h>
 
 #include "doas.h"
 
@@ -33,6 +34,7 @@ typedef struct {
 		struct {
 			int action;
 			int options;
+			int timeout;
 			const char *cmd;
 			const char **cmdargs;
 			const char **envlist;
@@ -72,7 +74,7 @@ arraylen(const char **arr)
 
 %token TPERMIT TDENY TAS TCMD TARGS
 %token TNOPASS TNOLOG TPERSIST TKEEPENV TSETENV
-%token TSTRING
+%token TSTRING TNUMBER
 
 %%
 
@@ -91,6 +93,7 @@ rule:		action ident target cmd {
 			r->action = $1.action;
 			r->options = $1.options;
 			r->envlist = $1.envlist;
+			r->timeout = $1.timeout;
 			r->ident = $2.str;
 			r->target = $3.str;
 			r->cmd = $4.cmd;
@@ -111,6 +114,7 @@ action:		TPERMIT options {
 			$$.action = PERMIT;
 			$$.options = $2.options;
 			$$.envlist = $2.envlist;
+			$$.timeout = $2.timeout;
 		} | TDENY {
 			$$.action = DENY;
 			$$.options = 0;
@@ -120,9 +124,11 @@ action:		TPERMIT options {
 options:	/* none */ {
 			$$.options = 0;
 			$$.envlist = NULL;
+			$$.timeout = 0;
 		} | options option {
 			$$.options = $1.options | $2.options;
 			$$.envlist = $1.envlist;
+			$$.timeout = ($2.timeout > 0) ? $2.timeout : $1.timeout;
 			if (($$.options & (NOPASS|PERSIST)) == (NOPASS|PERSIST)) {
 				yyerror("can't combine nopass and persist");
 				YYERROR;
@@ -144,6 +150,11 @@ option:		TNOPASS {
 		} | TPERSIST {
 			$$.options = PERSIST;
 			$$.envlist = NULL;
+			$$.timeout = 0;
+		} | TPERSIST TNUMBER {
+			$$.options = PERSIST;
+			$$.envlist = NULL;
+			$$.timeout = $2.timeout;
 		} | TKEEPENV {
 			$$.options = KEEPENV;
 			$$.envlist = NULL;
@@ -224,10 +235,11 @@ static struct keyword {
 int
 yylex(void)
 {
-	char buf[1024], *ebuf, *p, *str;
+	char buf[1024], *ebuf, *p, *str, *endptr;
 	int c, quoted = 0, quotes = 0, qerr = 0, escape = 0, nonkw = 0;
 	unsigned long qpos = 0;
 	size_t i;
+	long timeout = 0;
 
 	p = buf;
 	ebuf = buf + sizeof(buf);
@@ -340,6 +352,14 @@ eow:
 		for (i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
 			if (strcmp(buf, keywords[i].word) == 0)
 				return keywords[i].token;
+		}
+	}
+	if (isdigit(buf[0])) {
+		errno = 0;
+		timeout = strtol(buf, &endptr, 10);
+		if (errno != ERANGE && timeout >= 0 && timeout <= INT_MAX && *endptr == '\0') {
+			yylval.timeout = (int)timeout;
+			return TNUMBER;
 		}
 	}
 	if ((str = strdup(buf)) == NULL)
