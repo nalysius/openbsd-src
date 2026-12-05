@@ -166,7 +166,7 @@ struct ieee80211_htframe_addr4 {	/* 11n */
 #define	IEEE80211_FC1_ORDER			0x80
 #define IEEE80211_FC1_BITS					\
 	"\20\03MORE_FRAG\04RETRY\05PWR_MGT\06MORE_DATA"		\
-	"\07PROTECTED\08ORDER"
+	"\07PROTECTED\10ORDER"
 
 /*
  * Sequence Control field (see 802.11-2012 8.2.4.4).
