@@ -1122,7 +1122,7 @@ enum {
 				 IEEE80211_DUR_DS_SLOW_ACK + \
 				 IEEE80211_DUR_DS_LONG_PREAMBLE + \
 				 IEEE80211_DUR_DS_SLOW_PLCPHDR + \
-				 IEEE80211_DUR_DIFS)
+				 IEEE80211_DUR_DS_DIFS)
 
 /*
  * The RSNA key descriptor used by IEEE 802.11 does not use the IEEE 802.1X
